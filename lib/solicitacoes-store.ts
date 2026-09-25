@@ -152,114 +152,64 @@ export interface SolicitacaoInventarioSetor {
 
 // Converte dados do banco (snake_case) para a interface do app (camelCase)
 function dbToSolicitacao(row: Record<string, unknown>): Solicitacao {
-  const dados = (row.dados as Record<string, unknown>) || {};
+  const dados = (row.dados_itens as Record<string, unknown>) || {};
+  const statusMap: Record<string, Solicitacao["status"]> = {
+    pendente: "Pendente",
+    em_analise: "Processamento",
+    aprovado: "Processamento",
+    rejeitado: "Finalizado",
+    concluido: "Finalizado",
+    cancelado: "Finalizado",
+  };
+  const tipo = row.tipo === "kits-uniformes" ? "kits" : row.tipo;
   return {
+    ...(dados as Partial<Solicitacao>),
     id: row.id as string,
-    numeroSolicitacao: row.numero_solicitacao as string,
-    tipo: row.tipo as Solicitacao["tipo"],
-    dataHora: row.data_hora as string,
-    nome: row.nome as string,
-    matricula: row.matricula as string,
-    instituicao: row.instituicao as string,
+    numeroSolicitacao: row.codigo as string,
+    tipo: tipo as Solicitacao["tipo"],
+    dataHora: (row.created_at as string) || new Date().toISOString(),
+    nome: row.nome_solicitante as string,
+    matricula: (row.matricula as string) || "",
+    instituicao: row.instituicao_nome as string,
     dados,
-    uniformes: row.uniformes as number | undefined,
-    calcados: row.calcados as number | undefined,
-    kitsAluno: row.kits_aluno as number | undefined,
-    polosProf: row.polos_prof as number | undefined,
-    mochilas: row.mochilas as number | undefined,
-    uniformesDetalhes: row.uniformes_detalhes as ItemDetalhado[] | undefined,
-    calcadosDetalhes: row.calcados_detalhes as ItemDetalhado[] | undefined,
-    kitsAlunoDetalhes: row.kits_aluno_detalhes as ItemDetalhado[] | undefined,
-    polosProfDetalhes: row.polos_prof_detalhes as ItemDetalhado[] | undefined,
-    mochilasDetalhes: row.mochilas_detalhes as ItemDetalhado[] | undefined,
-    itens: row.itens as Solicitacao["itens"],
-    // Os dados de almoxarifado sao salvos dentro de `dados` pela pagina de solicitacao.
-    // Hidratamos os campos de topo a partir de `dados` (com fallback para colunas dedicadas)
-    // para que o painel admin exiba papelaria, cozinha e creche de forma consistente.
-    papelaria: (row.papelaria as ItemDetalhado[] | undefined) ?? (dados.papelaria as ItemDetalhado[] | undefined),
-    cozinha: (row.cozinha as ItemDetalhado[] | undefined) ?? (dados.cozinha as ItemDetalhado[] | undefined),
-    creche: (row.creche as ItemDetalhado[] | undefined) ?? (dados.creche as ItemDetalhado[] | undefined),
-    unidadeOrigem: row.unidade_origem as string | undefined,
-    unidadeDestino: row.unidade_destino as string | undefined,
+    unidadeOrigem: row.instituicao_origem_nome as string | undefined,
+    unidadeDestino: row.instituicao_destino_nome as string | undefined,
     responsavelDestino: row.responsavel_destino as string | undefined,
-    matriculaDestino: row.matricula_destino as string | undefined,
-    numeroPatrimonio: row.numero_patrimonio as string | undefined,
-    descricaoItem: row.descricao_item as string | undefined,
-    tmbpPms: row.tmbp_pms as string | undefined,
-    situacao: row.situacao as string | undefined,
-    condicao: row.condicao as string | undefined,
-    itensTransferencia: row.itens_transferencia as Solicitacao["itensTransferencia"],
-    arquivoLaudo: row.arquivo_laudo as string | null | undefined,
-    status: row.status as Solicitacao["status"],
-    responsavel: row.responsavel as string | undefined,
-    encaminhadoLogistica: row.encaminhado_logistica as boolean | undefined,
-    statusLogistica: row.status_logistica as Solicitacao["statusLogistica"],
-    quantidadeLogistica: row.quantidade_logistica as number | undefined,
-    observacaoLogistica: row.observacao_logistica as string | undefined,
-    enviadoParaRomaneio: row.enviado_para_romaneio as boolean | undefined,
-    entregaRegistrada: row.entrega_registrada as boolean | undefined,
-    dataEntrega: row.data_entrega as string | undefined,
-    comprovanteUrl: row.comprovante_url as string | undefined,
-    comprovanteNome: row.comprovante_nome as string | undefined,
-    romaneioGerado: row.romaneio_gerado as boolean | undefined,
-    solicitacaoCancelamento: row.solicitacao_cancelamento as boolean | undefined,
-    motivoCancelamento: row.motivo_cancelamento as string | undefined,
-    dataCancelamento: row.data_cancelamento as string | undefined,
-    statusCancelamento: row.status_cancelamento as Solicitacao["statusCancelamento"],
+    status: statusMap[row.status as string] || "Pendente",
+    responsavel: row.atendido_por as string | undefined,
+    motivoCancelamento: row.motivo_rejeicao as string | undefined,
   };
 }
 
 // Converte dados do app (camelCase) para o banco (snake_case)
 function solicitacaoToDb(sol: Partial<Solicitacao>): Record<string, unknown> {
-  const db: Record<string, unknown> = {};
-  if (sol.numeroSolicitacao !== undefined) db.numero_solicitacao = sol.numeroSolicitacao;
-  if (sol.tipo !== undefined) db.tipo = sol.tipo;
-  if (sol.dataHora !== undefined) db.data_hora = sol.dataHora;
-  if (sol.nome !== undefined) db.nome = sol.nome;
-  if (sol.matricula !== undefined) db.matricula = sol.matricula;
-  if (sol.instituicao !== undefined) db.instituicao = sol.instituicao;
-  if (sol.dados !== undefined) db.dados = sol.dados;
-  if (sol.uniformes !== undefined) db.uniformes = sol.uniformes;
-  if (sol.calcados !== undefined) db.calcados = sol.calcados;
-  if (sol.kitsAluno !== undefined) db.kits_aluno = sol.kitsAluno;
-  if (sol.polosProf !== undefined) db.polos_prof = sol.polosProf;
-  if (sol.mochilas !== undefined) db.mochilas = sol.mochilas;
-  if (sol.uniformesDetalhes !== undefined) db.uniformes_detalhes = sol.uniformesDetalhes;
-  if (sol.calcadosDetalhes !== undefined) db.calcados_detalhes = sol.calcadosDetalhes;
-  if (sol.kitsAlunoDetalhes !== undefined) db.kits_aluno_detalhes = sol.kitsAlunoDetalhes;
-  if (sol.polosProfDetalhes !== undefined) db.polos_prof_detalhes = sol.polosProfDetalhes;
-  if (sol.mochilasDetalhes !== undefined) db.mochilas_detalhes = sol.mochilasDetalhes;
-  if (sol.itens !== undefined) db.itens = sol.itens;
-  if (sol.papelaria !== undefined) db.papelaria = sol.papelaria;
-  if (sol.cozinha !== undefined) db.cozinha = sol.cozinha;
-  if (sol.unidadeOrigem !== undefined) db.unidade_origem = sol.unidadeOrigem;
-  if (sol.unidadeDestino !== undefined) db.unidade_destino = sol.unidadeDestino;
-  if (sol.responsavelDestino !== undefined) db.responsavel_destino = sol.responsavelDestino;
-  if (sol.matriculaDestino !== undefined) db.matricula_destino = sol.matriculaDestino;
-  if (sol.numeroPatrimonio !== undefined) db.numero_patrimonio = sol.numeroPatrimonio;
-  if (sol.descricaoItem !== undefined) db.descricao_item = sol.descricaoItem;
-  if (sol.tmbpPms !== undefined) db.tmbp_pms = sol.tmbpPms;
-  if (sol.situacao !== undefined) db.situacao = sol.situacao;
-  if (sol.condicao !== undefined) db.condicao = sol.condicao;
-  if (sol.itensTransferencia !== undefined) db.itens_transferencia = sol.itensTransferencia;
-  if (sol.arquivoLaudo !== undefined) db.arquivo_laudo = sol.arquivoLaudo;
-  if (sol.status !== undefined) db.status = sol.status;
-  if (sol.responsavel !== undefined) db.responsavel = sol.responsavel;
-  if (sol.encaminhadoLogistica !== undefined) db.encaminhado_logistica = sol.encaminhadoLogistica;
-  if (sol.statusLogistica !== undefined) db.status_logistica = sol.statusLogistica;
-  if (sol.quantidadeLogistica !== undefined) db.quantidade_logistica = sol.quantidadeLogistica;
-  if (sol.observacaoLogistica !== undefined) db.observacao_logistica = sol.observacaoLogistica;
-  if (sol.enviadoParaRomaneio !== undefined) db.enviado_para_romaneio = sol.enviadoParaRomaneio;
-  if (sol.entregaRegistrada !== undefined) db.entrega_registrada = sol.entregaRegistrada;
-  if (sol.dataEntrega !== undefined) db.data_entrega = sol.dataEntrega;
-  if (sol.comprovanteUrl !== undefined) db.comprovante_url = sol.comprovanteUrl;
-  if (sol.comprovanteNome !== undefined) db.comprovante_nome = sol.comprovanteNome;
-  if (sol.romaneioGerado !== undefined) db.romaneio_gerado = sol.romaneioGerado;
-  if (sol.solicitacaoCancelamento !== undefined) db.solicitacao_cancelamento = sol.solicitacaoCancelamento;
-  if (sol.motivoCancelamento !== undefined) db.motivo_cancelamento = sol.motivoCancelamento;
-  if (sol.dataCancelamento !== undefined) db.data_cancelamento = sol.dataCancelamento;
-  if (sol.statusCancelamento !== undefined) db.status_cancelamento = sol.statusCancelamento;
-  return db;
+  const tipo = sol.tipo === "kits-uniformes" ? "kits" : sol.tipo;
+  const status = sol.status === "Processamento" ? "em_analise" : sol.status === "Finalizado" ? "concluido" : "pendente";
+  const dadosItens: Record<string, unknown> = {
+    ...(sol.dados || {}),
+    ...(sol.uniformes !== undefined ? { uniformes: sol.uniformes } : {}),
+    ...(sol.calcados !== undefined ? { calcados: sol.calcados } : {}),
+    ...(sol.tamanhoUniforme ? { tamanhoUniforme: sol.tamanhoUniforme } : {}),
+    ...(sol.tamanhoCalcado ? { tamanhoCalcado: sol.tamanhoCalcado } : {}),
+    ...(sol.quantidade !== undefined ? { quantidade: sol.quantidade } : {}),
+    ...(sol.descricao ? { descricao: sol.descricao } : {}),
+    ...(sol.categoria ? { categoria: sol.categoria } : {}),
+    ...(sol.itens ? { itens: sol.itens } : {}),
+  };
+  return {
+    ...(tipo ? { tipo } : {}),
+    ...(sol.numeroSolicitacao ? { codigo: sol.numeroSolicitacao } : {}),
+    ...(sol.nome ? { nome_solicitante: sol.nome } : {}),
+    ...(sol.matricula !== undefined ? { matricula: sol.matricula } : {}),
+    ...(sol.instituicao ? { instituicao_nome: sol.instituicao } : {}),
+    dados_itens: dadosItens,
+    ...(sol.unidadeOrigem ? { instituicao_origem_nome: sol.unidadeOrigem } : {}),
+    ...(sol.unidadeDestino ? { instituicao_destino_nome: sol.unidadeDestino } : {}),
+    ...(sol.responsavelDestino ? { responsavel_destino: sol.responsavelDestino } : {}),
+    ...(sol.responsavel ? { atendido_por: sol.responsavel } : {}),
+    ...(sol.motivoCancelamento ? { motivo_rejeicao: sol.motivoCancelamento } : {}),
+    status,
+  };
 }
 
 function dbToChat(row: Record<string, unknown>): ChatMessage {
@@ -366,7 +316,7 @@ export async function addSolicitacao(
     second: "2-digit",
   });
 
-  const dbData = solicitacaoToDb({
+  const { dados: _dados, ...dbData } = solicitacaoToDb({
     ...solicitacao,
     numeroSolicitacao: numero,
     dataHora,
