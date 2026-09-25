@@ -9,17 +9,17 @@ export async function GET(request: NextRequest) {
   const tipo = searchParams.get("tipo")
   const instituicao = searchParams.get("instituicao")
   const ano = searchParams.get("ano")
-  const numero = searchParams.get("numero")
+  const codigo = searchParams.get("codigo") || searchParams.get("numero")
 
-  // Buscar por número específico
-  if (numero) {
+  // Buscar por código específico
+  if (codigo) {
     const { data, error } = await supabase
       .from("solicitacoes")
       .select("*")
-      .ilike("numero_solicitacao", numero)
-      .single()
+      .eq("codigo", codigo)
+      .maybeSingle()
 
-    if (error && error.code !== "PGRST116") {
+    if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
     return NextResponse.json(data || null)
@@ -31,8 +31,8 @@ export async function GET(request: NextRequest) {
     .order("created_at", { ascending: false })
 
   if (tipo) query = query.eq("tipo", tipo)
-  if (instituicao) query = query.ilike("instituicao", `%${instituicao}%`)
-  if (ano) query = query.ilike("data_hora", `%${ano}%`)
+  if (instituicao) query = query.ilike("instituicao_nome", `%${instituicao}%`)
+  if (ano) query = query.gte("created_at", `${ano}-01-01T00:00:00.000Z`).lt("created_at", `${Number(ano) + 1}-01-01T00:00:00.000Z`)
 
   const { data, error } = await query
 
