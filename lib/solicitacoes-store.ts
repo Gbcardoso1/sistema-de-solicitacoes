@@ -185,20 +185,24 @@ function dbToSolicitacao(row: Record<string, unknown>): Solicitacao {
 function solicitacaoToDb(sol: Partial<Solicitacao>): Record<string, unknown> {
   const tipo = sol.tipo === "kits-uniformes" ? "kits" : sol.tipo;
   const status = sol.status === "Processamento" ? "em_analise" : sol.status === "Finalizado" ? "concluido" : "pendente";
-  const dados = {
+  const dadosItens: Record<string, unknown> = {
     ...(sol.dados || {}),
-    ...sol,
+    ...(sol.uniformes !== undefined ? { uniformes: sol.uniformes } : {}),
+    ...(sol.calcados !== undefined ? { calcados: sol.calcados } : {}),
+    ...(sol.tamanhoUniforme ? { tamanhoUniforme: sol.tamanhoUniforme } : {}),
+    ...(sol.tamanhoCalcado ? { tamanhoCalcado: sol.tamanhoCalcado } : {}),
+    ...(sol.quantidade !== undefined ? { quantidade: sol.quantidade } : {}),
+    ...(sol.descricao ? { descricao: sol.descricao } : {}),
+    ...(sol.categoria ? { categoria: sol.categoria } : {}),
+    ...(sol.itens ? { itens: sol.itens } : {}),
   };
-  delete (dados as Record<string, unknown>).id;
-  delete (dados as Record<string, unknown>).numeroSolicitacao;
-  delete (dados as Record<string, unknown>).dataHora;
   return {
     ...(tipo ? { tipo } : {}),
     ...(sol.numeroSolicitacao ? { codigo: sol.numeroSolicitacao } : {}),
     ...(sol.nome ? { nome_solicitante: sol.nome } : {}),
     ...(sol.matricula !== undefined ? { matricula: sol.matricula } : {}),
     ...(sol.instituicao ? { instituicao_nome: sol.instituicao } : {}),
-    dados_itens: dados,
+    dados_itens: dadosItens,
     ...(sol.unidadeOrigem ? { instituicao_origem_nome: sol.unidadeOrigem } : {}),
     ...(sol.unidadeDestino ? { instituicao_destino_nome: sol.unidadeDestino } : {}),
     ...(sol.responsavelDestino ? { responsavel_destino: sol.responsavelDestino } : {}),
