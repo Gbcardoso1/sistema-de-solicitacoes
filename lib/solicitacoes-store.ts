@@ -316,7 +316,7 @@ export async function addSolicitacao(
     second: "2-digit",
   });
 
-  const { dados: _dados, ...dbData } = solicitacaoToDb({
+  const dbData = solicitacaoToDb({
     ...solicitacao,
     numeroSolicitacao: numero,
     dataHora,
