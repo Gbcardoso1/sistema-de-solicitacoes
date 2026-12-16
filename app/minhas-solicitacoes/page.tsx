@@ -24,7 +24,7 @@ export default function MinhasSolicitacoesPage() {
       setErroSolicitacao("Preencha todos os dados do solicitante");
       return;
     }
-    const solicitacoes = await getSolicitacoesPorInstituicao(instituicao);
+    const solicitacoes = await getSolicitacoesPorInstituicao(instituicao, nome, matricula);
     setBuscaRealizada(true);
     if (solicitacoes.length > 0) {
       setSolicitacoesLista(solicitacoes);

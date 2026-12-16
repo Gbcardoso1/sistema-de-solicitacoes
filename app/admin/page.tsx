@@ -106,7 +106,6 @@ import {
   desativarUsuario,
   reativarUsuario,
   desativarSetor,
-  autenticarUsuario,
   NIVEIS_ACESSO,
   MODULOS,
   ACOES,
@@ -1693,7 +1692,7 @@ export default function AdminPage() {
   const [showNovoSetor, setShowNovoSetor] = useState(false);
   const [editandoUsuario, setEditandoUsuario] = useState<Usuario | null>(null);
   const [novoUsuario, setNovoUsuario] = useState({
-    nome: "", login: "", senha: "", matricula: "", email: "", cargo: "", setor: "", nivel: "usuario" as Usuario["nivel"],
+    nome: "", login: "", matricula: "", email: "", cargo: "", setor: "", nivel: "usuario" as Usuario["nivel"],
   });
   const [novoSetor, setNovoSetor] = useState({ nome: "", tipo: "escola" as Setor["tipo"] });
   const [permissoesUsuario, setPermissoesUsuario] = useState<Permissao[]>([]);
@@ -2310,7 +2309,7 @@ const getSidebarDescription = () => {
 
   // Funcoes de gestao de usuarios
   const handleAddUsuario = () => {
-    if (!novoUsuario.nome || !novoUsuario.login || !novoUsuario.senha) {
+    if (!novoUsuario.nome || !novoUsuario.login) {
       alert("Preencha todos os campos obrigatorios");
       return;
     }
@@ -2326,7 +2325,7 @@ const getSidebarDescription = () => {
       statusAprovacao: novoUsuario.nivel === "gestor" ? "aprovado" : "pendente",
     });
     setUsuarios(getUsuarios());
-    setNovoUsuario({ nome: "", login: "", senha: "", matricula: "", email: "", cargo: "", setor: "", nivel: "usuario" });
+    setNovoUsuario({ nome: "", login: "", matricula: "", email: "", cargo: "", setor: "", nivel: "usuario" });
     setPermissoesUsuario([]);
     setShowNovoUsuario(false);
   };
@@ -4447,10 +4446,6 @@ const getSidebarDescription = () => {
                         <div>
                           <label className="block text-xs font-medium text-[#666] mb-1">Login *</label>
                           <Input value={novoUsuario.login} onChange={(e) => setNovoUsuario({ ...novoUsuario, login: e.target.value })} placeholder="Login de acesso" className="h-9 text-sm border-[#e5e5e5]" />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-[#666] mb-1">Senha *</label>
-                          <Input type="password" value={novoUsuario.senha} onChange={(e) => setNovoUsuario({ ...novoUsuario, senha: e.target.value })} placeholder="Senha" className="h-9 text-sm border-[#e5e5e5]" />
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-[#666] mb-1">Matricula</label>
