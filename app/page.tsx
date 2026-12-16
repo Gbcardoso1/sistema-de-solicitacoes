@@ -77,13 +77,11 @@ export default function HomePage() {
         body: JSON.stringify({ login: loginUsuario, senha: loginSenha }),
       });
 
+      const result = await response.json().catch(() => ({}));
       if (response.ok) {
-        // Navegacao "dura" para garantir que o cookie de sessao recem-criado
-        // seja enviado e o middleware libere o acesso ao painel (evita o cache
-        // de redirecionamento do router do Next.js em rotas protegidas).
         window.location.href = "/admin";
       } else {
-        setLoginErro("Usuario ou senha incorretos");
+        setLoginErro(typeof result.error === "string" ? result.error : "Não foi possível entrar.");
       }
     } catch {
       setLoginErro("Erro ao fazer login. Tente novamente.");
@@ -329,13 +327,15 @@ export default function HomePage() {
             {/* Form */}
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-[#1e293b] mb-1.5">Login</label>
+                <label className="block text-sm font-semibold text-[#1e293b] mb-1.5">E-mail</label>
                 <Input
+                  type="email"
+                  autoComplete="username"
                   value={loginUsuario}
                   onChange={(e) => { setLoginUsuario(e.target.value); setLoginErro(""); }}
-                  placeholder="Digite o login"
+                  placeholder="E-mail cadastrado no Supabase"
                   className="h-11 bg-white border-[#e2e8f0] focus:border-[#1a1a4e] text-[#1e293b] placeholder:text-[#94a3b8]"
-                  onKeyDown={(e) => e.key === "Enter" && handleLogin()}
+                  onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229 && handleLogin()}
                   autoFocus
                 />
               </div>
@@ -346,9 +346,10 @@ export default function HomePage() {
                     type={mostrarSenha ? "text" : "password"}
                     value={loginSenha}
                     onChange={(e) => { setLoginSenha(e.target.value); setLoginErro(""); }}
-                    placeholder="Digite a senha"
+                    autoComplete="current-password"
+                    placeholder="Digite sua senha"
                     className="h-11 bg-white border-[#e2e8f0] focus:border-[#1a1a4e] text-[#1e293b] placeholder:text-[#94a3b8] pr-11"
-                    onKeyDown={(e) => e.key === "Enter" && handleLogin()}
+                    onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229 && handleLogin()}
                   />
                   <button
                     type="button"

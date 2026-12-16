@@ -1,44 +1,48 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-
-// Credenciais validas (em producao, isso deve estar em um banco de dados com hash de senha)
-const VALID_CREDENTIALS = [
-  { login: "patrimonio", senha: "#cmpp123" },
-  { login: "Gestor", senha: "#gestor123" },
-];
+import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   try {
-    const { login, senha } = await request.json();
-
-    // Verifica se as credenciais sao validas
-    const isValid = VALID_CREDENTIALS.some(
-      (cred) =>
-        cred.login.toLowerCase() === login.toLowerCase() && cred.senha === senha
-    );
-
-    if (!isValid) {
-      return NextResponse.json(
-        { error: "Credenciais invalidas" },
-        { status: 401 }
-      );
+    const body: unknown = await request.json();
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Credenciais inválidas." }, { status: 400 });
     }
 
-    // Define o cookie de sessao (expira em 24 horas)
-    const cookieStore = await cookies();
-    cookieStore.set("admin_session", "authenticated", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24, // 24 horas
-      path: "/",
+    const { login, senha } = body as { login?: unknown; senha?: unknown };
+    if (
+      typeof login !== "string" || login.length > 254 ||
+      typeof senha !== "string" || senha.length < 1 || senha.length > 1024
+    ) {
+      return NextResponse.json({ error: "Credenciais inválidas." }, { status: 400 });
+    }
+
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: login.trim().toLowerCase(),
+      password: senha,
     });
+
+    if (error) {
+      if (error.code === "email_not_confirmed") {
+        return NextResponse.json({ error: "Confirme seu e-mail antes de entrar." }, { status: 403 });
+      }
+      if (error.status === 429) {
+        return NextResponse.json({ error: "Muitas tentativas. Aguarde e tente novamente." }, { status: 429 });
+      }
+      if (error.status && error.status < 500) {
+        return NextResponse.json({ error: "E-mail ou senha incorretos." }, { status: 401 });
+      }
+      console.error("Falha inesperada na autenticação Supabase.");
+      return NextResponse.json({ error: "Não foi possível entrar agora." }, { status: 500 });
+    }
+
+    if (data.user.app_metadata?.role !== "admin") {
+      await supabase.auth.signOut();
+      return NextResponse.json({ error: "Esta conta não tem acesso administrativo." }, { status: 403 });
+    }
 
     return NextResponse.json({ success: true });
   } catch {
-    return NextResponse.json(
-      { error: "Erro interno do servidor" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Não foi possível entrar agora." }, { status: 500 });
   }
 }

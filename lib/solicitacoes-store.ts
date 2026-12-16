@@ -208,7 +208,7 @@ function solicitacaoToDb(sol: Partial<Solicitacao>): Record<string, unknown> {
     ...(sol.responsavelDestino ? { responsavel_destino: sol.responsavelDestino } : {}),
     ...(sol.responsavel ? { atendido_por: sol.responsavel } : {}),
     ...(sol.motivoCancelamento ? { motivo_rejeicao: sol.motivoCancelamento } : {}),
-    status,
+    ...(sol.status !== undefined ? { status } : {}),
   };
 }
 
@@ -323,20 +323,36 @@ export async function addSolicitacao(
     status: "Pendente",
   });
 
-  const { data, error } = await supabase
+  const { status: _status, ...requestData } = dbData;
+  const { error } = await supabase
     .from("solicitacoes")
-    .insert([dbData])
-    .select()
-    .single();
+    .insert([requestData]);
 
   if (error) {
     console.error("Erro ao adicionar solicitação:", error);
     throw new Error(error.message);
   }
 
-  const nova = dbToSolicitacao(data);
+  const nova = dbToSolicitacao({
+    ...dbData,
+    id: `pending-${crypto.randomUUID()}`,
+    created_at: new Date().toISOString(),
+  });
   invalidarCacheSolicitacoes();
   return nova;
+}
+
+export async function deleteSolicitacao(id: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("solicitacoes")
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    console.error("Erro ao remover solicitação:", error);
+    throw error;
+  }
 }
 
 export async function updateSolicitacao(id: string, updates: Partial<Solicitacao>): Promise<void> {
@@ -361,7 +377,7 @@ export async function getSolicitacaoPorNumero(numeroSolicitacao: string): Promis
   const { data, error } = await supabase
     .from("solicitacoes")
     .select("*")
-    .ilike("numero_solicitacao", numeroSolicitacao)
+    .ilike("codigo", numeroSolicitacao)
     .single();
 
   if (error && error.code !== "PGRST116") {
@@ -388,26 +404,25 @@ export async function getSolicitacoesPorTipo(tipo: Solicitacao["tipo"]): Promise
   return (data || []).map(dbToSolicitacao);
 }
 
-export async function getSolicitacoesPorInstituicao(instituicao: string, ano?: string): Promise<Solicitacao[]> {
+export async function getSolicitacoesPorInstituicao(
+  instituicao: string,
+  nome?: string,
+  matricula?: string,
+): Promise<Solicitacao[]> {
+  if (!nome || !matricula) return [];
   const supabase = createClient();
-  let query = supabase
-    .from("solicitacoes")
-    .select("*")
-    .ilike("instituicao", `%${instituicao}%`)
-    .order("created_at", { ascending: false });
-
-  if (ano) {
-    query = query.ilike("data_hora", `%${ano}%`);
-  }
-
-  const { data, error } = await query;
+  const { data, error } = await supabase.rpc("buscar_solicitacoes_do_usuario", {
+    p_nome: nome.trim(),
+    p_matricula: matricula.trim(),
+    p_instituicao: instituicao.trim(),
+  });
 
   if (error) {
-    console.error("Erro ao buscar por instituição:", error);
+    console.error("Erro ao buscar solicitações do usuário:", error);
     return [];
   }
 
-  return (data || []).map(dbToSolicitacao);
+  return (data || []).map((row: Record<string, unknown>) => dbToSolicitacao(row));
 }
 
 // ============ CHAT ============
@@ -456,44 +471,36 @@ export async function addChatMessage(mensagem: Omit<ChatMessage, "id" | "dataHor
     second: "2-digit",
   });
 
-  const { data, error } = await supabase
-    .from("chat_messages")
-    .insert([{
-      remetente: mensagem.remetente,
-      nome_remetente: mensagem.nomeRemetente,
-      instituicao: mensagem.instituicao,
-      mensagem: mensagem.mensagem,
-      data_hora: dataHora,
-      lida: false,
-      conversa_id: mensagem.conversaId,
-    }])
-    .select()
-    .single();
+  const { error } = await supabase.from("chat_messages").insert([{
+    remetente: mensagem.remetente,
+    nome_remetente: mensagem.nomeRemetente,
+    instituicao: mensagem.instituicao,
+    mensagem: mensagem.mensagem.trim().slice(0, 5000),
+    data_hora: dataHora,
+    conversa_id: mensagem.conversaId,
+  }]);
 
   if (error) {
     console.error("Erro ao enviar mensagem:", error);
     throw new Error(error.message);
   }
 
-  const nova = dbToChat(data);
   invalidarCacheChat();
-  return nova;
+  return { ...mensagem, id: `pending-${crypto.randomUUID()}`, dataHora, lida: false };
 }
 
 export async function getChatPorInstituicao(instituicao: string): Promise<ChatMessage[]> {
   const supabase = createClient();
-  const { data, error } = await supabase
-    .from("chat_messages")
-    .select("*")
-    .ilike("instituicao", instituicao)
-    .order("created_at", { ascending: true });
+  const { data, error } = await supabase.rpc("buscar_chat_da_instituicao", {
+    p_instituicao: instituicao.trim(),
+  });
 
   if (error) {
     console.error("Erro ao buscar chat:", error);
     return [];
   }
 
-  return (data || []).map(dbToChat);
+  return (data || []).map((row: Record<string, unknown>) => dbToChat(row));
 }
 
 export async function marcarMensagensComoLidas(instituicao: string): Promise<void> {
@@ -576,30 +583,25 @@ export async function addInventario(inventario: Omit<SolicitacaoInventario, "id"
     second: "2-digit",
   });
 
-  const { data, error } = await supabase
-    .from("inventarios")
-    .insert([{
-      data_hora: dataHora,
-      escola: inventario.escola,
-      secretaria: inventario.secretaria,
-      setor: inventario.setor,
-      solicitante: inventario.solicitante,
-      matricula: inventario.matricula,
-      sala_responsavel: inventario.salaResponsavel,
-      assinatura: inventario.assinatura,
-      ano: inventario.ano,
-      itens: inventario.itens,
-      status: "Pendente",
-    }])
-    .select()
-    .single();
+  const { error } = await supabase.from("inventarios").insert([{
+    data_hora: dataHora,
+    escola: inventario.escola,
+    secretaria: inventario.secretaria,
+    setor: inventario.setor,
+    solicitante: inventario.solicitante,
+    matricula: inventario.matricula,
+    sala_responsavel: inventario.salaResponsavel,
+    assinatura: inventario.assinatura,
+    ano: inventario.ano,
+    itens: inventario.itens,
+  }]);
 
   if (error) {
     console.error("Erro ao criar inventário:", error);
     throw new Error(error.message);
   }
 
-  return dbToInventario(data);
+  return { ...inventario, id: `pending-${crypto.randomUUID()}`, dataHora, status: "Pendente" };
 }
 
 export async function updateInventario(id: string, updates: Partial<SolicitacaoInventario>): Promise<void> {
@@ -665,32 +667,27 @@ export async function addInventarioSetor(
     second: "2-digit",
   });
 
-  const { data, error } = await supabase
-    .from("inventarios_setor")
-    .insert([{
-      data_hora: dataHora,
-      secretaria: inventario.secretaria,
-      denominacao: inventario.denominacao,
-      endereco: inventario.endereco,
-      sala_responsavel: inventario.salaResponsavel,
-      resp_nome: inventario.respNome,
-      resp_cpf: inventario.respCPF,
-      resp_matricula: inventario.respMatricula,
-      agente_nome: inventario.agenteNome,
-      agente_cpf: inventario.agenteCPF,
-      agente_matricula: inventario.agenteMatricula,
-      itens: inventario.itens,
-      status: "Pendente",
-    }])
-    .select()
-    .single();
+  const { error } = await supabase.from("inventarios_setor").insert([{
+    data_hora: dataHora,
+    secretaria: inventario.secretaria,
+    denominacao: inventario.denominacao,
+    endereco: inventario.endereco,
+    sala_responsavel: inventario.salaResponsavel,
+    resp_nome: inventario.respNome,
+    resp_cpf: inventario.respCPF,
+    resp_matricula: inventario.respMatricula,
+    agente_nome: inventario.agenteNome,
+    agente_cpf: inventario.agenteCPF,
+    agente_matricula: inventario.agenteMatricula,
+    itens: inventario.itens,
+  }]);
 
   if (error) {
     console.error("Erro ao criar inventário setor:", error);
     throw new Error(error.message);
   }
 
-  return dbToInventarioSetor(data);
+  return { ...inventario, id: `pending-${crypto.randomUUID()}`, dataHora, status: "Pendente" };
 }
 
 export async function updateInventarioSetor(id: string, updates: Partial<SolicitacaoInventarioSetor>): Promise<void> {

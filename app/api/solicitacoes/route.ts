@@ -61,6 +61,34 @@ export async function POST(request: NextRequest) {
   return NextResponse.json(data, { status: 201 })
 }
 
+// DELETE - Remover solicitação pelo ID ou código
+export async function DELETE(request: NextRequest) {
+  const supabase = await createClient()
+  const { searchParams } = new URL(request.url)
+  const id = searchParams.get("id")
+  const codigo = searchParams.get("codigo")
+
+  if (!id && !codigo) {
+    return NextResponse.json({ error: "Informe id ou codigo" }, { status: 400 })
+  }
+
+  let query = supabase.from("solicitacoes").delete()
+  if (id) query = query.eq("id", id)
+  if (codigo) query = query.eq("codigo", codigo)
+
+  const { data, error } = await query.select("id, codigo").maybeSingle()
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 })
+  }
+
+  if (!data) {
+    return NextResponse.json({ error: "Solicitação não encontrada" }, { status: 404 })
+  }
+
+  return NextResponse.json({ ok: true, removida: data })
+}
+
 // PATCH - Atualizar solicitação
 export async function PATCH(request: NextRequest) {
   const supabase = await createClient()

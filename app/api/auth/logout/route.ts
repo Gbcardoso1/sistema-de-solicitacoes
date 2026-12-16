@@ -1,18 +1,15 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
 
 export async function POST() {
   try {
-    const cookieStore = await cookies();
-    
-    // Remove o cookie de sessao
-    cookieStore.delete("admin_session");
-
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      return NextResponse.json({ error: "Não foi possível encerrar a sessão." }, { status: 500 });
+    }
     return NextResponse.json({ success: true });
   } catch {
-    return NextResponse.json(
-      { error: "Erro ao fazer logout" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Não foi possível encerrar a sessão." }, { status: 500 });
   }
 }

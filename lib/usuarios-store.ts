@@ -12,7 +12,6 @@ export interface Usuario {
   id: string;
   nome: string;
   login: string;
-  senha: string;
   matricula: string;
   email: string;
   cargo: string;
@@ -47,23 +46,6 @@ const STORAGE_KEY_USUARIOS = "inove_saqua_usuarios";
 const STORAGE_KEY_SETORES = "inove_saqua_setores";
 const STORAGE_KEY_APROVACOES = "inove_saqua_aprovacoes";
 
-// Usuario Gestor Universal (admin master)
-const GESTOR_UNIVERSAL: Usuario = {
-  id: "gestor-master",
-  nome: "Gestor do Sistema",
-  login: "Gestor",
-  senha: "#gestor123",
-  matricula: "000000",
-  email: "gestor@saquarema.rj.gov.br",
-  cargo: "Gestor de Sistemas",
-  setor: "Secretaria de Patrimonio",
-  nivel: "gestor",
-  permissoes: [{ id: "perm-all", modulo: "todos", acoes: ["visualizar", "criar", "editar", "excluir", "aprovar"] }],
-  ativo: true,
-  criadoEm: new Date().toISOString(),
-  statusAprovacao: "aprovado",
-};
-
 // Setores padrao
 const SETORES_PADRAO: Setor[] = [
   { id: "setor-1", nome: "Secretaria de Patrimonio", tipo: "secretaria", criadoEm: new Date().toISOString(), ativo: true },
@@ -74,18 +56,17 @@ const SETORES_PADRAO: Setor[] = [
 function initStorage() {
   if (typeof window === "undefined") return;
 
-  // Usuarios
   const usuariosRaw = localStorage.getItem(STORAGE_KEY_USUARIOS);
   if (!usuariosRaw) {
-    localStorage.setItem(STORAGE_KEY_USUARIOS, JSON.stringify([GESTOR_UNIVERSAL]));
+    localStorage.setItem(STORAGE_KEY_USUARIOS, JSON.stringify([]));
   } else {
-    // Garantir que o gestor universal sempre existe
-    const usuarios = JSON.parse(usuariosRaw) as Usuario[];
-    const temGestor = usuarios.some((u) => u.login === "Gestor" && u.nivel === "gestor");
-    if (!temGestor) {
-      usuarios.push(GESTOR_UNIVERSAL);
-      localStorage.setItem(STORAGE_KEY_USUARIOS, JSON.stringify(usuarios));
-    }
+    const usuarios = (JSON.parse(usuariosRaw) as Array<Record<string, unknown>>)
+      .map((usuario) => {
+        const { senha: _senhaLegada, ...perfil } = usuario;
+        return perfil as unknown as Usuario;
+      })
+      .filter((usuario) => !(usuario.login === "Gestor" && usuario.nivel === "gestor"));
+    localStorage.setItem(STORAGE_KEY_USUARIOS, JSON.stringify(usuarios));
   }
 
   // Setores
@@ -103,10 +84,10 @@ function initStorage() {
 
 // ========== USUARIOS ==========
 export function getUsuarios(): Usuario[] {
-  if (typeof window === "undefined") return [GESTOR_UNIVERSAL];
+  if (typeof window === "undefined") return [];
   initStorage();
   const raw = localStorage.getItem(STORAGE_KEY_USUARIOS);
-  return raw ? JSON.parse(raw) : [GESTOR_UNIVERSAL];
+  return raw ? JSON.parse(raw) : [];
 }
 
 export function getUsuarioById(id: string): Usuario | undefined {
@@ -115,14 +96,6 @@ export function getUsuarioById(id: string): Usuario | undefined {
 
 export function getUsuarioByLogin(login: string): Usuario | undefined {
   return getUsuarios().find((u) => u.login.toLowerCase() === login.toLowerCase());
-}
-
-export function autenticarUsuario(login: string, senha: string): Usuario | null {
-  const usuario = getUsuarioByLogin(login);
-  if (usuario && usuario.senha === senha && usuario.ativo && usuario.statusAprovacao === "aprovado") {
-    return usuario;
-  }
-  return null;
 }
 
 export function addUsuario(usuario: Omit<Usuario, "id" | "criadoEm">): Usuario {

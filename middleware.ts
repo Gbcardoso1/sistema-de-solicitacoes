@@ -1,30 +1,32 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
 
-// Rotas que requerem autenticacao
-const PROTECTED_ROUTES = ["/admin"];
-
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-
-  // Verifica se a rota precisa de autenticacao
-  const isProtectedRoute = PROTECTED_ROUTES.some((route) =>
-    pathname.startsWith(route)
+export async function middleware(request: NextRequest) {
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookieOptions: { secure: process.env.NODE_ENV === "production" },
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        },
+      },
+    },
   );
 
-  if (isProtectedRoute) {
-    // Verifica se existe o cookie de sessao
-    const sessionToken = request.cookies.get("admin_session");
-
-    if (!sessionToken || sessionToken.value !== "authenticated") {
-      // Redireciona para a pagina inicial (onde tem o modal de login)
-      return NextResponse.redirect(new URL("/", request.url));
-    }
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user?.app_metadata?.role !== "admin") {
+    const redirect = NextResponse.redirect(new URL("/", request.url));
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
   }
 
-  return NextResponse.next();
+  return response;
 }
 
-export const config = {
-  matcher: ["/admin/:path*"],
-};
+export const config = { matcher: ["/admin/:path*"] };
