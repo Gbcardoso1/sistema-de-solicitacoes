@@ -342,6 +342,19 @@ export async function addSolicitacao(
   return nova;
 }
 
+export async function deleteSolicitacao(id: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("solicitacoes")
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    console.error("Erro ao remover solicitação:", error);
+    throw error;
+  }
+}
+
 export async function updateSolicitacao(id: string, updates: Partial<Solicitacao>): Promise<void> {
   const supabase = createClient();
   const dbUpdates = solicitacaoToDb(updates);
